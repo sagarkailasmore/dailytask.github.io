@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF7F2" />
+  <title>Soft Day Planner</title>
+
+  <!-- Google Fonts: Newsreader (Editorial Serif) & Inter (Clean Sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            linen: '#FAF7F2',
+            paper: '#FFFFFF',
+            borderwarm: '#E7E2D9',
+            sage: {
+              50: '#F1F6F4',
+              100: '#DFECE7',
+              500: '#3D7666',
+              600: '#2F5D50',
+              700: '#244A3F',
+            },
+            terra: {
+              50: '#FBF3EF',
+              100: '#F5E2D9',
+              500: '#C46D4E',
+              600: '#A95639',
+            },
+            ink: {
+              900: '#23201C',
+              700: '#4A443D',
+              500: '#787066',
+              400: '#9E958A',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js for 7-day Hydration Chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS for 6-sheet Excel (.xlsx) Export/Import -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      background-color: #FAF7F2;
+      color: #23201C;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-editorial {
+      font-family: 'Newsreader', Georgia, serif;
+    }
+    .fade-in {
+      animation: fadeIn 0.24s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Custom soft scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #FAF7F2; }
+    ::-webkit-scrollbar-thumb { background: #D7D0C4; border-radius: 9999px; }
+    .safe-pb { padding-bottom: env(safe-area-inset-bottom, 0.5rem); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Desktop Top Header -->
+  <header class="hidden md:block sticky top-0 z-30 bg-[#FAF7F2]/90 backdrop-blur-md border-b border-[#E7E2D9]">
+    <div class="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+      <a href="#day" class="flex items-center gap-2.5 group">
+        <div class="w-8 h-8 rounded-full bg-sage-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="sun" class="w-4 h-4"></i>
+        </div>
+        <span class="font-editorial text-xl font-medium tracking-tight text-ink-900">Soft Day Planner</span>
+      </a>
+      <nav id="desktopNav" class="flex items-center gap-1 bg-white/80 border border-borderwarm rounded-full p-1 shadow-sm">
+        <a href="#day" data-route="day" class="nav-pill px-4 py-1.5 rounded-full text-sm font-medium transition-all">Day</a>
+        <a href="#money" data-route="money" class="nav-pill px-4 py-1.5 rounded-full text-sm font-medium transition-all">Money</a>
+        <a href="#food" data-route="food" class="nav-pill px-4 py-1.5 rounded-full text-sm font-medium transition-all">Food</a>
+        <a href="#water" data-route="water" class="nav-pill px-4 py-1.5 rounded-full text-sm font-medium transition-all">Water</a>
+        <a href="#settings" data-route="settings" class="nav-pill px-4 py-1.5 rounded-full text-sm font-medium transition-all">Settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Mobile Top Brand Bar -->
+  <div class="md:hidden sticky top-0 z-30 bg-[#FAF7F2]/95 backdrop-blur-md border-b border-[#E7E2D9] px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <div class="w-7 h-7 rounded-full bg-sage-600 text-white flex items-center justify-center">
+        <i data-lucide="sun" class="w-3.5 h-3.5"></i>
+      </div>
+      <span class="font-editorial text-lg font-medium text-ink-900">Soft Day Planner</span>
+    </div>
+    <span class="text-xs font-medium text-ink-500 px-2.5 py-1 rounded-full bg-white border border-borderwarm">Offline</span>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-12">
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirm Modal (no alert/confirm) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink-900/40 backdrop-blur-xs p-4">
+      <div class="bg-white border border-borderwarm rounded-3xl p-6 max-w-sm w-full shadow-xl fade-in">
+        <h3 id="confirmTitle" class="font-editorial text-xl font-medium text-ink-900">Are you sure?</h3>
+        <p id="confirmMessage" class="text-sm text-ink-500 mt-1.5">This action cannot be undone.</p>
+        <div class="flex justify-end gap-2 mt-5">
+          <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl border border-borderwarm text-sm font-medium text-ink-700 hover:bg-linen transition">Cancel</button>
+          <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-terra-600 hover:bg-terra-500 text-white text-sm font-semibold transition">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- VIEW 1: #day (Today - Default Editorial)   -->
+    <!-- ========================================== -->
+    <section id="view-day" class="route-view fade-in space-y-5">
+      <!-- Date Switcher Header -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-2">
+        <div>
+          <p class="text-xs uppercase tracking-[0.18em] text-ink-400 font-semibold">Daily Canvas</p>
+          <h1 id="dayHeaderDate" class="font-editorial text-3xl sm:text-4xl font-medium text-ink-900 leading-tight mt-0.5">Sunday, Dec 20, 2026</h1>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+          <button onclick="shiftDate(-1)" class="p-2.5 rounded-xl bg-white border border-borderwarm hover:border-sage-600 text-ink-700 transition shadow-xs" aria-label="Previous Day">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <button onclick="goToToday()" class="px-4 py-2 rounded-xl bg-white border border-borderwarm hover:border-sage-600 text-xs font-semibold text-ink-900 transition shadow-xs">
+            Today
+          </button>
+          <button onclick="shiftDate(1)" class="p-2.5 rounded-xl bg-white border border-borderwarm hover:border-sage-600 text-ink-700 transition shadow-xs" aria-label="Next Day">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mood Check-In Pills -->
+      <div class="bg-white border border-borderwarm rounded-2xl p-4 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span class="text-xs font-semibold uppercase tracking-wider text-ink-500">How are you feeling?</span>
+          <div id="moodPills" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Quick KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white border border-borderwarm rounded-2xl p-4 shadow-xs">
+          <div class="flex items-center justify-between text-ink-500 mb-1">
+            <span class="text-xs font-medium">Tasks Done</span>
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-sage-600"></i>
+          </div>
+          <p id="dayKpiTasks" class="font-editorial text-2xl font-medium text-ink-900">0 / 0</p>
+        </div>
+        <div class="bg-white border border-borderwarm rounded-2xl p-4 shadow-xs">
+          <div class="flex items-center justify-between text-ink-500 mb-1">
+            <span class="text-xs font-medium">Water</span>
+            <i data-lucide="droplets" class="w-4 h-4 text-sage-600"></i>
+          </div>
+          <p id="dayKpiWater" class="font-editorial text-2xl font-medium text-ink-900">0 ml</p>
+          <p id="dayKpiWaterSub" class="text-[11px] text-ink-400">of 3,000 ml</p>
+        </div>
+        <div class="bg-white border border-borderwarm rounded-2xl p-4 shadow-xs">
+          <div class="flex items-center justify-between text-ink-500 mb-1">
+            <span class="text-xs font-medium">Calories</span>
+            <i data-lucide="flame" class="w-4 h-4 text-terra-500"></i>
+          </div>
+          <p id="dayKpiCalories" class="font-editorial text-2xl font-medium text-ink-900">0 kcal</p>
+          <p id="dayKpiCalSub" class="text-[11px] text-ink-400">of 2,200 kcal</p>
+        </div>
+        <div class="bg-white border border-borderwarm rounded-2xl p-4 shadow-xs">
+          <div class="flex items-center justify-between text-ink-500 mb-1">
+            <span class="text-xs font-medium">Spent Today</span>
+            <i data-lucide="indian-rupee" class="w-4 h-4 text-terra-600"></i>
+          </div>
+          <p id="dayKpiSpend" class="font-editorial text-2xl font-medium text-ink-900">₹0</p>
+        </div>
+      </div>
+
+      <!-- Two-Column Editorial Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Left 2 Cols: Gentle Tasks / Daily Routine -->
+        <div class="lg:col-span-2 bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-editorial text-xl font-medium text-ink-900">Gentle Tasks &amp; Routine</h2>
+            <span id="dayTaskBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-sage-50 text-sage-600 border border-sage-100">0 done</span>
+          </div>
+
+          <form id="dayTaskForm" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <input type="text" id="dtTitle" placeholder="Add a gentle task or habit..." required
+              class="sm:col-span-6 px-3.5 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600" />
+            <input type="text" id="dtTime" placeholder="Time (optional)"
+              class="sm:col-span-3 px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600" />
+            <select id="dtCategory"
+              class="sm:col-span-3 px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600"></select>
+            <div class="sm:col-span-12 flex justify-end">
+              <button type="submit" class="px-5 py-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium transition shadow-xs inline-flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i> Add Task
+              </button>
+            </div>
+          </form>
+
+          <ul id="dayTaskList" class="divide-y divide-borderwarm/70"></ul>
+        </div>
+
+        <!-- Right Col: Hydration + Quick Expense -->
+        <div class="space-y-5">
+          <!-- Quick Hydration Card -->
+          <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="font-editorial text-xl font-medium text-ink-900">Hydration</h2>
+              <span id="dayWaterPct" class="text-xs font-semibold text-sage-600 bg-sage-50 px-2.5 py-1 rounded-full">0%</span>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs text-ink-500 mb-1.5">
+                <span id="dayWaterText">0 ml</span>
+                <span id="dayWaterGoalText">Goal: 3,000 ml</span>
+              </div>
+              <div class="w-full h-3 bg-linen rounded-full overflow-hidden border border-borderwarm/60">
+                <div id="dayWaterBar" class="h-full bg-sage-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="adjustWaterToday(-250)" class="py-2.5 rounded-xl bg-linen hover:bg-borderwarm/60 border border-borderwarm text-xs font-semibold text-ink-700 transition">-250 ml</button>
+              <button onclick="adjustWaterToday(250)" class="py-2.5 rounded-xl bg-sage-50 hover:bg-sage-100 border border-sage-100 text-xs font-semibold text-sage-700 transition">+250 ml</button>
+              <button onclick="adjustWaterToday(500)" class="py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-xs font-semibold text-white transition shadow-xs">+500 ml</button>
+            </div>
+          </div>
+
+          <!-- Quick Expense Card -->
+          <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="font-editorial text-xl font-medium text-ink-900">Quick Expense</h2>
+              <a href="#money" class="text-xs font-medium text-terra-600 hover:underline">View all</a>
+            </div>
+            <form id="quickExpenseForm" class="space-y-2.5">
+              <input type="text" id="qeDesc" placeholder="What did you spend on?" required
+                class="w-full px-3.5 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600" />
+              <div class="grid grid-cols-2 gap-2">
+                <select id="qeCategory"
+                  class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600"></select>
+                <input type="number" id="qeAmount" min="1" step="0.01" placeholder="₹ Amount" required
+                  class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-terra-500 hover:bg-terra-600 text-white text-sm font-semibold transition shadow-xs">
+                Log Expense (₹)
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Journal / Reflection -->
+      <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="font-editorial text-xl font-medium text-ink-900">Daily Journal &amp; Reflection</h2>
+          <span id="journalSaveStatus" class="text-xs text-ink-400">Auto-saved locally</span>
+        </div>
+        <textarea id="dayJournal" rows="4" placeholder="Write a few quiet lines about your day, wins, or gratitude..."
+          class="w-full p-4 rounded-2xl bg-linen border border-borderwarm text-sm text-ink-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600 resize-y"></textarea>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2: #money (Expenses & Budget)         -->
+    <!-- ========================================== -->
+    <section id="view-money" class="route-view hidden fade-in space-y-5">
+      <div>
+        <p class="text-xs uppercase tracking-[0.18em] text-ink-400 font-semibold">Finances</p>
+        <h1 class="font-editorial text-3xl font-medium text-ink-900 mt-0.5">Money &amp; Expenses</h1>
+      </div>
+
+      <!-- Monthly Budget Bar -->
+      <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs">
+        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-ink-500">Monthly Budget Usage</span>
+            <p id="moneyTotalSpent" class="font-editorial text-3xl font-medium text-ink-900 mt-0.5">₹0</p>
+          </div>
+          <div class="text-right">
+            <span id="moneyRemaining" class="text-sm font-semibold text-sage-600">₹25,000 remaining</span>
+            <p id="moneyBudgetCap" class="text-xs text-ink-400">of ₹25,000 budget</p>
+          </div>
+        </div>
+        <div class="w-full h-3 bg-linen rounded-full overflow-hidden border border-borderwarm/60">
+          <div id="moneyBudgetBar" class="h-full bg-sage-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Full Add Expense Form -->
+      <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-3">
+        <h2 class="font-editorial text-xl font-medium text-ink-900">Add Expense</h2>
+        <form id="fullExpenseForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <input type="date" id="feDate" required class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          <select id="feCategory" required class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600"></select>
+          <input type="text" id="feDesc" placeholder="Description" required class="lg:col-span-2 px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          <select id="feMode" required class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600"></select>
+          <input type="number" id="feAmount" min="0.01" step="0.01" placeholder="Amount (₹)" required class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          <input type="text" id="feNotes" placeholder="Notes (optional)" class="sm:col-span-2 lg:col-span-5 px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-semibold transition shadow-xs">Add</button>
+        </form>
+      </div>
+
+      <!-- Search & Filter Pills -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="moneyFilterPills" class="flex flex-wrap gap-1.5"></div>
+        <input type="text" id="moneySearch" oninput="renderMoney()" placeholder="Search expenses..."
+          class="sm:w-56 px-3.5 py-2 rounded-xl bg-white border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Expenses List -->
+        <div class="lg:col-span-2 bg-white border border-borderwarm rounded-3xl overflow-hidden shadow-xs">
+          <div id="moneyList" class="divide-y divide-borderwarm/70"></div>
+        </div>
+        <!-- Category Summary -->
+        <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs h-fit space-y-3">
+          <h2 class="font-editorial text-xl font-medium text-ink-900">Category Summary</h2>
+          <div id="moneyCategorySummary" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 3: #food (Food & Meals)               -->
+    <!-- ========================================== -->
+    <section id="view-food" class="route-view hidden fade-in space-y-5">
+      <div>
+        <p class="text-xs uppercase tracking-[0.18em] text-ink-400 font-semibold">Nourishment</p>
+        <h1 class="font-editorial text-3xl font-medium text-ink-900 mt-0.5">Food &amp; Meals</h1>
+      </div>
+
+      <!-- Daily Calorie & Protein Progress -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-sm font-medium text-ink-700">Daily Calories</span>
+            <span id="foodCalLabel" class="text-xs font-semibold text-terra-600 bg-terra-50 px-2.5 py-1 rounded-full">0 / 2,200 kcal</span>
+          </div>
+          <div class="w-full h-3 bg-linen rounded-full overflow-hidden border border-borderwarm/60">
+            <div id="foodCalBar" class="h-full bg-terra-500 rounded-full transition-all duration-300" style="width:0%"></div>
+          </div>
+          <p id="foodDateSub1" class="text-xs text-ink-400">Showing active date</p>
+        </div>
+        <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-sm font-medium text-ink-700">Daily Protein</span>
+            <span id="foodProtLabel" class="text-xs font-semibold text-sage-600 bg-sage-50 px-2.5 py-1 rounded-full">0 / 75 g</span>
+          </div>
+          <div class="w-full h-3 bg-linen rounded-full overflow-hidden border border-borderwarm/60">
+            <div id="foodProtBar" class="h-full bg-sage-600 rounded-full transition-all duration-300" style="width:0%"></div>
+          </div>
+          <p id="foodDateSub2" class="text-xs text-ink-400">Showing active date</p>
+        </div>
+      </div>
+
+      <!-- Add Meal Form -->
+      <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-3">
+        <h2 class="font-editorial text-xl font-medium text-ink-900">Log a Meal</h2>
+        <form id="foodForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <input type="date" id="fdDate" required class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          <select id="fdType" required class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600"></select>
+          <input type="text" id="fdItem" placeholder="Food item / dish" required class="lg:col-span-2 px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          <input type="text" id="fdPortion" placeholder="Portion (e.g. 1 bowl)" required class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          <input type="number" id="fdCalories" min="0" placeholder="Calories" required class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          <input type="number" id="fdProtein" min="0" step="0.1" placeholder="Protein (g)" required class="px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          <input type="text" id="fdNotes" placeholder="Notes (optional)" class="sm:col-span-1 lg:col-span-4 px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-semibold transition shadow-xs">Add Meal</button>
+        </form>
+      </div>
+
+      <!-- Meals List -->
+      <div class="bg-white border border-borderwarm rounded-3xl overflow-hidden shadow-xs">
+        <div id="foodList" class="divide-y divide-borderwarm/70"></div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 4: #water (Hydration History)         -->
+    <!-- ========================================== -->
+    <section id="view-water" class="route-view hidden fade-in space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p class="text-xs uppercase tracking-[0.18em] text-ink-400 font-semibold">Hydration</p>
+          <h1 class="font-editorial text-3xl font-medium text-ink-900 mt-0.5">Water Intake</h1>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="adjustWaterToday(250)" class="px-4 py-2 rounded-xl bg-sage-50 hover:bg-sage-100 border border-sage-100 text-xs font-semibold text-sage-700 transition">+250 ml</button>
+          <button onclick="adjustWaterToday(500)" class="px-4 py-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-xs font-semibold text-white transition shadow-xs">+500 ml</button>
+        </div>
+      </div>
+
+      <!-- Detailed Today Breakdown -->
+      <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 id="waterTodayHeading" class="font-editorial text-xl font-medium text-ink-900">Breakdown for Today</h2>
+          <span id="waterTodayTotal" class="text-sm font-semibold text-sage-600">0 ml (0.00 L)</span>
+        </div>
+        <div id="waterSlotsGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
+      </div>
+
+      <!-- 7-Day Hydration Chart -->
+      <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-editorial text-xl font-medium text-ink-900">7-Day Hydration History</h2>
+          <span class="text-xs text-ink-400">Daily totals in ml</span>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="hydrationChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 5: #settings (Goals, Backup & Excel)  -->
+    <!-- ========================================== -->
+    <section id="view-settings" class="route-view hidden fade-in space-y-5">
+      <div>
+        <p class="text-xs uppercase tracking-[0.18em] text-ink-400 font-semibold">Preferences</p>
+        <h1 class="font-editorial text-3xl font-medium text-ink-900 mt-0.5">Settings &amp; Sync</h1>
+      </div>
+
+      <!-- Goals Form -->
+      <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-4">
+        <h2 class="font-editorial text-xl font-medium text-ink-900">Personal Goals</h2>
+        <form id="goalsForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-ink-500 mb-1">Monthly Budget (₹)</label>
+            <input type="number" id="setBudget" min="0" required class="w-full px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-ink-500 mb-1">Daily Water Goal (L)</label>
+            <input type="number" id="setWater" min="0.5" step="0.1" required class="w-full px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-ink-500 mb-1">Daily Calorie Goal (kcal)</label>
+            <input type="number" id="setCalories" min="500" required class="w-full px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-ink-500 mb-1">Daily Protein Goal (g)</label>
+            <input type="number" id="setProtein" min="10" required class="w-full px-3 py-2.5 rounded-xl bg-linen border border-borderwarm text-sm focus:outline-none focus:border-sage-600" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-semibold transition shadow-xs">Save Goals</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Excel (.xlsx) Sync Card -->
+      <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-3">
+        <div>
+          <h2 class="font-editorial text-xl font-medium text-ink-900">Excel Workbook Sync (.xlsx)</h2>
+          <p class="text-xs text-ink-500 mt-0.5">Maps to all 6 sheets: Dashboard, Daily Expenses, Daily Routine &amp; Tasks, Water Intake, Food &amp; Meals, and Lists &amp; Settings.</p>
+        </div>
+        <div class="flex flex-wrap gap-2.5 pt-1">
+          <button onclick="exportExcel()" class="px-4 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-semibold transition shadow-xs inline-flex items-center gap-2">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export Excel (.xlsx)
+          </button>
+          <label class="px-4 py-2.5 rounded-xl bg-linen hover:bg-borderwarm/70 border border-borderwarm text-ink-900 text-sm font-semibold transition cursor-pointer inline-flex items-center gap-2">
+            <i data-lucide="upload" class="w-4 h-4"></i> Import Excel (.xlsx)
+            <input type="file" accept=".xlsx,.xls" class="hidden" onchange="importExcel(event)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- JSON Backup & Reset -->
+      <div class="bg-white border border-borderwarm rounded-3xl p-5 shadow-xs space-y-3">
+        <div>
+          <h2 class="font-editorial text-xl font-medium text-ink-900">Offline Backup &amp; Reset</h2>
+          <p class="text-xs text-ink-500 mt-0.5">All data lives safely in your browser’s local storage on this device.</p>
+        </div>
+        <div class="flex flex-wrap gap-2.5 pt-1">
+          <button onclick="exportJSON()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-linen border border-borderwarm text-ink-900 text-sm font-medium transition inline-flex items-center gap-2">
+            <i data-lucide="download" class="w-4 h-4"></i> Export JSON
+          </button>
+          <label class="px-4 py-2.5 rounded-xl bg-white hover:bg-linen border border-borderwarm text-ink-900 text-sm font-medium transition cursor-pointer inline-flex items-center gap-2">
+            <i data-lucide="file-json" class="w-4 h-4"></i> Import JSON
+            <input type="file" accept=".json" class="hidden" onchange="importJSON(event)" />
+          </label>
+          <button onclick="confirmResetSample()" class="px-4 py-2.5 rounded-xl bg-terra-50 hover:bg-terra-100 border border-terra-100 text-terra-600 text-sm font-medium transition">
+            Reset Sample Data
+          </button>
+          <button onclick="confirmClearAll()" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-sm font-medium transition">
+            Clear All Data
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sticky Mobile Bottom Navigation Bar -->
+  <nav id="mobileNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-borderwarm safe-pb shadow-[0_-4px_20px_rgba(35,32,28,0.04)]">
+    <div class="grid grid-cols-5 h-16">
+      <a href="#day" data-route="day" class="mob-nav flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition">
+        <i data-lucide="sun" class="w-5 h-5"></i>
+        <span>Day</span>
+      </a>
+      <a href="#money" data-route="money" class="mob-nav flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition">
+        <i data-lucide="wallet" class="w-5 h-5"></i>
+        <span>Money</span>
+      </a>
+      <a href="#food" data-route="food" class="mob-nav flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition">
+        <i data-lucide="utensils" class="w-5 h-5"></i>
+        <span>Food</span>
+      </a>
+      <a href="#water" data-route="water" class="mob-nav flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition">
+        <i data-lucide="droplets" class="w-5 h-5"></i>
+        <span>Water</span>
+      </a>
+      <a href="#settings" data-route="settings" class="mob-nav flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span>Settings</span>
+      </a>
+    </div>
+  </nav>
+
+  <script>
+    // =====================================================
+    // CONSTANTS & SAMPLE DATA (Default Today: 2026-12-20)
+    // =====================================================
+    const STORAGE_KEY = 'soft_day_planner_v1';
+    const DEFAULT_TODAY = '2026-12-20';
+    const MOODS = ['Calm', 'Energized', 'Tired', 'Stressed', 'Grateful'];
+    const PAYMENT_MODES = ['UPI', 'Cash', 'Card', 'Bank Transfer'];
+    const EXPENSE_CATEGORIES = ['Food & Dining', 'Groceries', 'Transport', 'Utilities & Bills', 'Health & Fitness', 'Shopping', 'Personal Care', 'Other'];
+    const TASK_CATEGORIES = ['Routine', 'Health', 'Work', 'Personal', 'Finance', 'Learning'];
+    const MEAL_TYPES = ['Breakfast', 'Mid-Morning Snack', 'Lunch', 'Evening Snack', 'Dinner', 'Other'];
+    const WATER_SLOTS = [
+      { key: 'morning', label: 'Morning' },
+      { key: 'midMorning', label: 'Mid-Morning' },
+      { key: 'afternoon', label: 'Afternoon' },
+      { key: 'evening', label: 'Evening' },
+      { key: 'night', label: 'Night' }
+    ];
+
+    function buildSampleData() {
+      return {
+        settings: {
+          monthlyBudget: 25000,
+          dailyWaterGoalL: 3.0,
+          dailyCalorieGoal: 2200,
+          dailyProteinGoal: 75
+        },
+        moods: {
+          '2026-12-20': 'Calm'
+        },
+        journals: {
+          '2026-12-20': 'Slow, peaceful Sunday. Focused on eating home-cooked meals, staying hydrated, and wrapping up the weekly expense check-in.'
+        },
+        tasks: [
+          { id: 101, date: '2026-12-20', title: 'Morning walk & gentle stretching', time: '07:00 AM', category: 'Health', done: true },
+          { id: 102, date: '2026-12-20', title: 'Warm lemon water & light breakfast', time: '08:15 AM', category: 'Routine', done: true },
+          { id: 103, date: '2026-12-20', title: 'Weekly expense & budget review', time: '10:30 AM', category: 'Finance', done: false },
+          { id: 104, date: '2026-12-20', title: 'Tidy desk & plan next week', time: '04:00 PM', category: 'Personal', done: false },
+          { id: 105, date: '2026-12-20', title: 'Read 15 pages before sleep', time: '09:30 PM', category: 'Learning', done: false }
+        ],
+        expenses: [
+          { id: 201, date: '2026-12-20', category: 'Groceries', desc: 'Fresh vegetables & paneer', mode: 'UPI', amount: 420, notes: 'Morning market' },
+          { id: 202, date: '2026-12-20', category: 'Food & Dining', desc: 'Filter coffee & snack', mode: 'UPI', amount: 140, notes: '' },
+          { id: 203, date: '2026-12-19', category: 'Transport', desc: 'Auto & metro commute', mode: 'Cash', amount: 180, notes: '' },
+          { id: 204, date: '2026-12-18', category: 'Utilities & Bills', desc: 'Broadband monthly recharge', mode: 'Bank Transfer', amount: 799, notes: 'Fiber plan' },
+          { id: 205, date: '2026-12-17', category: 'Health & Fitness', desc: 'Oats, almonds & chia seeds', mode: 'Card', amount: 680, notes: 'Pantry restock' }
+        ],
+        meals: [
+          { id: 301, date: '2026-12-20', type: 'Breakfast', item: 'Poha with peanuts & masala chai', portion: '1 plate', calories: 380, protein: 9, notes: 'Home-cooked' },
+          { id: 302, date: '2026-12-20', type: 'Mid-Morning Snack', item: 'Apple & 2 boiled eggs', portion: '1 apple, 2 eggs', calories: 250, protein: 13, notes: '' },
+          { id: 303, date: '2026-12-20', type: 'Lunch', item: 'Dal tadka, 2 phulka, jeera rice & salad', portion: '1 thali', calories: 640, protein: 22, notes: 'Light ghee' },
+          { id: 304, date: '2026-12-20', type: 'Evening Snack', item: 'Roasted makhana & green tea', portion: '1 bowl', calories: 160, protein: 4, notes: '' },
+          { id: 305, date: '2026-12-19', type: 'Dinner', item: 'Paneer bhurji & 2 multigrain roti', portion: '1 meal', calories: 560, protein: 27, notes: '' }
+        ],
+        water: {
+          '2026-12-14': { morning: 500, midMorning: 500, afternoon: 600, evening: 500, night: 400 },
+          '2026-12-15': { morning: 500, midMorning: 500, afternoon: 750, evening: 750, night: 500 },
+          '2026-12-16': { morning: 400, midMorning: 400, afternoon: 600, evening: 500, night: 300 },
+          '2026-12-17': { morning: 500, midMorning: 500, afternoon: 750, evening: 600, night: 450 },
+          '2026-12-18': { morning: 500, midMorning: 500, afternoon: 750, evening: 750, night: 500 },
+          '2026-12-19': { morning: 500, midMorning: 400, afternoon: 600, evening: 500, night: 350 },
+          '2026-12-20': { morning: 500, midMorning: 500, afternoon: 500, evening: 250, night: 0 }
+        }
+      };
+    }
+
+    function buildEmptyData() {
+      return {
+        settings: { monthlyBudget: 25000, dailyWaterGoalL: 3.0, dailyCalorieGoal: 2200, dailyProteinGoal: 75 },
+        moods: {},
+        journals: {},
+        tasks: [],
+        expenses: [],
+        meals: [],
+        water: {}
+      };
+    }
+
+    // =====================================================
+    // STATE & PERSISTENCE
+    // =====================================================
+    let state = loadState();
+    let activeDate = DEFAULT_TODAY;
+    let moneyFilter = 'ALL';
+    let hydrationChartInstance = null;
+    let confirmCallback = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.error('Failed to read localStorage:', e);
+      }
+      const sample = buildSampleData();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sample)); } catch (_) {}
+      return sample;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Failed to save localStorage:', e);
+        showToast('Could not save locally (storage full?)', 'error');
+      }
+    }
+
+    // =====================================================
+    // HELPERS
+    // =====================================================
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function formatINR(num) {
+      return '₹' + Number(num || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    function formatEditorialDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function shiftISODate(iso, deltaDays) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + deltaDays);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function getWaterEntry(date) {
+      if (!state.water[date]) {
+        state.water[date] = { morning: 0, midMorning: 0, afternoon: 0, evening: 0, night: 0 };
+      }
+      return state.water[date];
+    }
+
+    function getWaterTotalMl(date) {
+      const w = state.water[date];
+      if (!w) return 0;
+      return (Number(w.morning) || 0) + (Number(w.midMorning) || 0) + (Number(w.afternoon) || 0) + (Number(w.evening) || 0) + (Number(w.night) || 0);
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const tone = type === 'error' ? 'bg-rose-700' : type === 'info' ? 'bg-ink-900' : 'bg-sage-600';
+      el.className = `${tone} text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg pointer-events-auto fade-in`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 2400);
+    }
+
+    function openConfirm(title, message, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onOk;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirm();
+    });
+
+    // =====================================================
+    // HASH ROUTING
+    // =====================================================
+    const ROUTES = ['day', 'money', 'food', 'water', 'settings'];
+
+    function getCurrentRoute() {
+      const hash = (window.location.hash || '#day').replace('#', '').toLowerCase();
+      return ROUTES.includes(hash) ? hash : 'day';
+    }
+
+    function handleRoute() {
+      const route = getCurrentRoute();
+      document.querySelectorAll('.route-view').forEach(v => v.classList.add('hidden'));
+      const activeView = document.getElementById('view-' + route);
+      if (activeView) activeView.classList.remove('hidden');
+
+      // Desktop nav styles
+      document.querySelectorAll('#desktopNav .nav-pill').forEach(a => {
+        const isAct = a.dataset.route === route;
+        a.className = isAct
+          ? 'nav-pill px-4 py-1.5 rounded-full text-sm font-medium transition-all bg-sage-600 text-white shadow-xs'
+          : 'nav-pill px-4 py-1.5 rounded-full text-sm font-medium transition-all text-ink-500 hover:text-ink-900 hover:bg-linen';
+      });
+
+      // Mobile bottom nav styles
+      document.querySelectorAll('#mobileNav .mob-nav').forEach(a => {
+        const isAct = a.dataset.route === route;
+        a.className = isAct
+          ? 'mob-nav flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition text-sage-600'
+          : 'mob-nav flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition text-ink-400 hover:text-ink-700';
+      });
+
+      if (route === 'day') renderDay();
+      if (route === 'money') renderMoney();
+      if (route === 'food') renderFood();
+      if (route === 'water') renderWater();
+      if (route === 'settings') renderSettings();
+
+      lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    window.addEventListener('hashchange', handleRoute);
+
+    // =====================================================
+    // DROPDOWNS INITIALIZATION
+    // =====================================================
+    function initDropdowns() {
+      const fill = (id, list) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = list.map(i => `<option value="${escapeHtml(i)}">${escapeHtml(i)}</option>`).join('');
+      };
+      fill('dtCategory', TASK_CATEGORIES);
+      fill('qeCategory', EXPENSE_CATEGORIES);
+      fill('feCategory', EXPENSE_CATEGORIES);
+      fill('feMode', PAYMENT_MODES);
+      fill('fdType', MEAL_TYPES);
+    }
+
+    // =====================================================
+    // VIEW 1: #day
+    // =====================================================
+    function shiftDate(days) {
+      activeDate = shiftISODate(activeDate, days);
+      syncFormDates();
+      renderDay();
+      if (getCurrentRoute() === 'food') renderFood();
+      if (getCurrentRoute() === 'water') renderWater();
+    }
+
+    function goToToday() {
+      activeDate = DEFAULT_TODAY;
+      syncFormDates();
+      renderDay();
+    }
+
+    function syncFormDates() {
+      ['feDate', 'fdDate'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = activeDate;
+      });
+    }
+
+    function renderDay() {
+      document.getElementById('dayHeaderDate').textContent = formatEditorialDate(activeDate);
+
+      // Mood pills
+      const selectedMood = state.moods[activeDate] || '';
+      document.getElementById('moodPills').innerHTML = MOODS.map(m => {
+        const active = selectedMood === m;
+        return `<button type="button" onclick="setMood('${m}')" class="px-3.5 py-1.5 rounded-full text-xs font-medium border transition ${
+          active
+            ? 'bg-sage-600 text-white border-sage-600 shadow-xs'
+            : 'bg-linen text-ink-700 border-borderwarm hover:border-sage-600/50'
+        }">${m}</button>`;
+      }).join('');
+
+      // Tasks for active date
+      const dayTasks = state.tasks.filter(t => t.date === activeDate);
+      const doneCount = dayTasks.filter(t => t.done).length;
+      document.getElementById('dayKpiTasks').textContent = `${doneCount} / ${dayTasks.length}`;
+      document.getElementById('dayTaskBadge').textContent = `${doneCount} done`;
+
+      const listEl = document.getElementById('dayTaskList');
+      if (!dayTasks.length) {
+        listEl.innerHTML = `<li class="py-8 text-center text-sm text-ink-400">No tasks planned for this day yet. Keep it gentle.</li>`;
+      } else {
+        listEl.innerHTML = dayTasks.map(t => `
+          <li class="py-3 flex items-start gap-3 group">
+            <button type="button" onclick="toggleTask(${t.id})" class="mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
+              t.done ? 'bg-sage-600 border-sage-600 text-white' : 'border-ink-400/60 hover:border-sage-600'
+            }" aria-label="Toggle task">
+              ${t.done ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+            </button>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm leading-snug ${t.done ? 'line-through text-ink-400' : 'text-ink-900 font-medium'}">${escapeHtml(t.title)}</p>
+              <div class="flex flex-wrap items-center gap-2 mt-1">
+                ${t.time ? `<span class="text-[11px] text-ink-400">${escapeHtml(t.time)}</span>` : ''}
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-linen text-ink-500 border border-borderwarm/70">${escapeHtml(t.category || 'Routine')}</span>
+              </div>
+            </div>
+            <button type="button" onclick="deleteTask(${t.id})" class="p-1.5 rounded-lg text-ink-400 hover:text-terra-600 hover:bg-terra-50 transition" aria-label="Delete task">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </li>
+        `).join('');
+      }
+
+      // Hydration
+      const waterMl = getWaterTotalMl(activeDate);
+      const goalMl = Math.round(Number(state.settings.dailyWaterGoalL || 3) * 1000);
+      const wPct = goalMl > 0 ? Math.min(100, Math.round((waterMl / goalMl) * 100)) : 0;
+      document.getElementById('dayKpiWater').textContent = `${waterMl.toLocaleString()} ml`;
+      document.getElementById('dayKpiWaterSub').textContent = `of ${goalMl.toLocaleString()} ml`;
+      document.getElementById('dayWaterText').textContent = `${waterMl.toLocaleString()} ml (${(waterMl / 1000).toFixed(2)} L)`;
+      document.getElementById('dayWaterGoalText').textContent = `Goal: ${goalMl.toLocaleString()} ml`;
+      document.getElementById('dayWaterPct').textContent = `${wPct}%`;
+      document.getElementById('dayWaterBar').style.width = `${wPct}%`;
+
+      // Calories
+      const dayMeals = state.meals.filter(m => m.date === activeDate);
+      const dayCals = dayMeals.reduce((s, m) => s + (Number(m.calories) || 0), 0);
+      document.getElementById('dayKpiCalories').textContent = `${dayCals.toLocaleString()} kcal`;
+      document.getElementById('dayKpiCalSub').textContent = `of ${Number(state.settings.dailyCalorieGoal).toLocaleString()} kcal`;
+
+      // Spent Today
+      const daySpend = state.expenses.filter(e => e.date === activeDate).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      document.getElementById('dayKpiSpend').textContent = formatINR(daySpend);
+
+      // Journal
+      document.getElementById('dayJournal').value = state.journals[activeDate] || '';
+      lucide.createIcons();
+    }
+
+    function setMood(mood) {
+      state.moods[activeDate] = state.moods[activeDate] === mood ? '' : mood;
+      saveState();
+      renderDay();
+    }
+
+    document.getElementById('dayTaskForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const title = document.getElementById('dtTitle').value.trim();
+      if (!title) return;
+      state.tasks.push({
+        id: Date.now(),
+        date: activeDate,
+        title,
+        time: document.getElementById('dtTime').value.trim(),
+        category: document.getElementById('dtCategory').value,
+        done: false
+      });
+      saveState();
+      e.target.reset();
+      renderDay();
+      showToast('Task added');
+    });
+
+    function toggleTask(id) {
+      const t = state.tasks.find(x => x.id === id);
+      if (!t) return;
+      t.done = !t.done;
+      saveState();
+      renderDay();
+    }
+
+    function deleteTask(id) {
+      state.tasks = state.tasks.filter(x => x.id !== id);
+      saveState();
+      renderDay();
+      showToast('Task removed', 'info');
+    }
+
+    function adjustWaterToday(delta) {
+      const w = getWaterEntry(activeDate);
+      if (delta > 0) {
+        const hr = new Date().getHours();
+        const slot = hr < 10 ? 'morning' : hr < 12 ? 'midMorning' : hr < 17 ? 'afternoon' : hr < 21 ? 'evening' : 'night';
+        w[slot] = Math.max(0, (Number(w[slot]) || 0) + delta);
+      } else {
+        let rem = Math.abs(delta);
+        for (const s of [...WATER_SLOTS].reverse()) {
+          const cur = Number(w[s.key]) || 0;
+          if (cur >= rem) { w[s.key] = cur - rem; break; }
+          rem -= cur; w[s.key] = 0;
+        }
+      }
+      saveState();
+      if (getCurrentRoute() === 'day') renderDay();
+      if (getCurrentRoute() === 'water') renderWater();
+      showToast(delta > 0 ? `Added +${delta} ml` : `Removed ${Math.abs(delta)} ml`, delta > 0 ? 'success' : 'info');
+    }
+
+    document.getElementById('quickExpenseForm').addEventListener('submit', e => {
+      e.preventDefault();
+      state.expenses.push({
+        id: Date.now(),
+        date: activeDate,
+        category: document.getElementById('qeCategory').value,
+        desc: document.getElementById('qeDesc').value.trim(),
+        mode: 'UPI',
+        amount: parseFloat(document.getElementById('qeAmount').value) || 0,
+        notes: ''
+      });
+      saveState();
+      e.target.reset();
+      renderDay();
+      showToast('Expense logged');
+    });
+
+    let journalTimer;
+    document.getElementById('dayJournal').addEventListener('input', e => {
+      const status = document.getElementById('journalSaveStatus');
+      status.textContent = 'Saving...';
+      clearTimeout(journalTimer);
+      journalTimer = setTimeout(() => {
+        state.journals[activeDate] = e.target.value;
+        saveState();
+        status.textContent = 'Saved locally';
+      }, 300);
+    });
+
+    // =====================================================
+    // VIEW 2: #money
+    // =====================================================
+    function renderMoney() {
+      const budget = Number(state.settings.monthlyBudget) || 0;
+      const totalSpent = state.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const remaining = budget - totalSpent;
+      const pct = budget > 0 ? Math.min(100, (totalSpent / budget) * 100) : 0;
+
+      document.getElementById('moneyTotalSpent').textContent = formatINR(totalSpent);
+      document.getElementById('moneyBudgetCap').textContent = `of ${formatINR(budget)} budget`;
+      const remEl = document.getElementById('moneyRemaining');
+      remEl.textContent = remaining >= 0 ? `${formatINR(remaining)} remaining` : `${formatINR(Math.abs(remaining))} over budget`;
+      remEl.className = `text-sm font-semibold ${remaining >= 0 ? 'text-sage-600' : 'text-rose-700'}`;
+      const bar = document.getElementById('moneyBudgetBar');
+      bar.style.width = `${pct}%`;
+      bar.className = `h-full rounded-full transition-all duration-300 ${remaining < 0 ? 'bg-rose-600' : pct > 80 ? 'bg-terra-500' : 'bg-sage-600'}`;
+
+      // Filter pills
+      const cats = ['ALL', ...EXPENSE_CATEGORIES];
+      document.getElementById('moneyFilterPills').innerHTML = cats.map(c => {
+        const active = moneyFilter === c;
+        return `<button onclick="setMoneyFilter('${escapeHtml(c)}')" class="px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+          active ? 'bg-sage-600 text-white border-sage-600' : 'bg-white text-ink-700 border-borderwarm hover:border-sage-600/50'
+        }">${c === 'ALL' ? 'All' : escapeHtml(c)}</button>`;
+      }).join('');
+
+      const q = (document.getElementById('moneySearch').value || '').toLowerCase();
+      const filtered = [...state.expenses]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .filter(e => (moneyFilter === 'ALL' || e.category === moneyFilter) &&
+          (e.desc.toLowerCase().includes(q) || (e.notes || '').toLowerCase().includes(q)));
+
+      const listEl = document.getElementById('moneyList');
+      listEl.innerHTML = filtered.length ? filtered.map(e => `
+        <div class="p-4 flex items-center justify-between gap-3 hover:bg-linen/50 transition">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-sm font-medium text-ink-900 truncate">${escapeHtml(e.desc)}</p>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-sage-50 text-sage-700 border border-sage-100">${escapeHtml(e.category)}</span>
+            </div>
+            <p class="text-xs text-ink-400 mt-0.5">${escapeHtml(e.date)} · ${escapeHtml(e.mode)}${e.notes ? ' · ' + escapeHtml(e.notes) : ''}</p>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="text-sm font-semibold text-ink-900">${formatINR(e.amount)}</span>
+            <button onclick="deleteExpense(${e.id})" class="p-1.5 rounded-lg text-ink-400 hover:text-terra-600 hover:bg-terra-50 transition" aria-label="Delete">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('') : `<div class="p-8 text-center text-sm text-ink-400">No matching expenses found.</div>`;
+
+      // Category Summary
+      const map = {};
+      state.expenses.forEach(e => { map[e.category] = (map[e.category] || 0) + (Number(e.amount) || 0); });
+      const entries = Object.entries(map).sort((a, b) => b[1] - a[1]);
+      document.getElementById('moneyCategorySummary').innerHTML = entries.length ? entries.map(([cat, amt]) => {
+        const p = totalSpent > 0 ? ((amt / totalSpent) * 100).toFixed(1) : 0;
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1">
+              <span class="text-ink-700">${escapeHtml(cat)}</span>
+              <span class="text-ink-900">${formatINR(amt)} <span class="text-ink-400">(${p}%)</span></span>
+            </div>
+            <div class="w-full h-2 bg-linen rounded-full overflow-hidden">
+              <div class="h-full bg-sage-600 rounded-full" style="width:${p}%"></div>
+            </div>
+          </div>`;
+      }).join('') : `<p class="text-xs text-ink-400">No expenses logged yet.</p>`;
+
+      lucide.createIcons();
+    }
+
+    function setMoneyFilter(cat) {
+      moneyFilter = cat;
+      renderMoney();
+    }
+
+    document.getElementById('fullExpenseForm').addEventListener('submit', e => {
+      e.preventDefault();
+      state.expenses.push({
+        id: Date.now(),
+        date: document.getElementById('feDate').value,
+        category: document.getElementById('feCategory').value,
+        desc: document.getElementById('feDesc').value.trim(),
+        mode: document.getElementById('feMode').value,
+        amount: parseFloat(document.getElementById('feAmount').value) || 0,
+        notes: document.getElementById('feNotes').value.trim()
+      });
+      saveState();
+      e.target.reset();
+      syncFormDates();
+      renderMoney();
+      showToast('Expense added');
+    });
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter(x => x.id !== id);
+      saveState();
+      renderMoney();
+      showToast('Expense deleted', 'info');
+    }
+
+    // =====================================================
+    // VIEW 3: #food
+    // =====================================================
+    function renderFood() {
+      const dayMeals = state.meals.filter(m => m.date === activeDate);
+      const dayCal = dayMeals.reduce((s, m) => s + (Number(m.calories) || 0), 0);
+      const dayProt = dayMeals.reduce((s, m) => s + (Number(m.protein) || 0), 0);
+      const calGoal = Number(state.settings.dailyCalorieGoal) || 2200;
+      const protGoal = Number(state.settings.dailyProteinGoal) || 75;
+
+      document.getElementById('foodCalLabel').textContent = `${dayCal.toLocaleString()} / ${calGoal.toLocaleString()} kcal`;
+      document.getElementById('foodCalBar').style.width = `${Math.min(100, (dayCal / calGoal) * 100)}%`;
+      document.getElementById('foodProtLabel').textContent = `${dayProt.toFixed(1)} / ${protGoal} g`;
+      document.getElementById('foodProtBar').style.width = `${Math.min(100, (dayProt / protGoal) * 100)}%`;
+      document.getElementById('foodDateSub1').textContent = `Logged on ${activeDate}`;
+      document.getElementById('foodDateSub2').textContent = `Logged on ${activeDate}`;
+
+      const sorted = [...state.meals].sort((a, b) => b.date.localeCompare(a.date));
+      const listEl = document.getElementById('foodList');
+      listEl.innerHTML = sorted.length ? sorted.map(m => `
+        <div class="p-4 flex items-center justify-between gap-3 hover:bg-linen/50 transition">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-sm font-medium text-ink-900">${escapeHtml(m.item)}</p>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-terra-50 text-terra-600 border border-terra-100">${escapeHtml(m.type)}</span>
+            </div>
+            <p class="text-xs text-ink-400 mt-0.5">${escapeHtml(m.date)} · ${escapeHtml(m.portion)}${m.notes ? ' · ' + escapeHtml(m.notes) : ''}</p>
+          </div>
+          <div class="flex items-center gap-3 shrink-0 text-right">
+            <div>
+              <p class="text-sm font-semibold text-ink-900">${m.calories} kcal</p>
+              <p class="text-xs font-medium text-sage-600">${m.protein} g protein</p>
+            </div>
+            <button onclick="deleteMeal(${m.id})" class="p-1.5 rounded-lg text-ink-400 hover:text-terra-600 hover:bg-terra-50 transition" aria-label="Delete">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('') : `<div class="p-8 text-center text-sm text-ink-400">No meals logged yet.</div>`;
+
+      lucide.createIcons();
+    }
+
+    document.getElementById('foodForm').addEventListener('submit', e => {
+      e.preventDefault();
+      state.meals.push({
+        id: Date.now(),
+        date: document.getElementById('fdDate').value,
+        type: document.getElementById('fdType').value,
+        item: document.getElementById('fdItem').value.trim(),
+        portion: document.getElementById('fdPortion').value.trim(),
+        calories: parseInt(document.getElementById('fdCalories').value, 10) || 0,
+        protein: parseFloat(document.getElementById('fdProtein').value) || 0,
+        notes: document.getElementById('fdNotes').value.trim()
+      });
+      saveState();
+      e.target.reset();
+      syncFormDates();
+      renderFood();
+      showToast('Meal logged');
+    });
+
+    function deleteMeal(id) {
+      state.meals = state.meals.filter(x => x.id !== id);
+      saveState();
+      renderFood();
+      showToast('Meal removed', 'info');
+    }
+
+    // =====================================================
+    // VIEW 4: #water
+    // =====================================================
+    function renderWater() {
+      const entry = getWaterEntry(activeDate);
+      const total = getWaterTotalMl(activeDate);
+      document.getElementById('waterTodayHeading').textContent = `Breakdown · ${activeDate}`;
+      document.getElementById('waterTodayTotal').textContent = `${total.toLocaleString()} ml (${(total / 1000).toFixed(2)} L)`;
+
+      document.getElementById('waterSlotsGrid').innerHTML = WATER_SLOTS.map(s => `
+        <div class="bg-linen border border-borderwarm rounded-2xl p-3 flex flex-col gap-1.5">
+          <label class="text-xs font-medium text-ink-500">${s.label}</label>
+          <input type="number" min="0" step="50" value="${Number(entry[s.key]) || 0}"
+            onchange="updateWaterSlot('${s.key}', this.value)"
+            class="w-full px-2.5 py-2 rounded-xl bg-white border border-borderwarm text-sm font-semibold text-ink-900 focus:outline-none focus:border-sage-600" />
+          <span class="text-[11px] text-ink-400">ml</span>
+        </div>
+      `).join('');
+
+      // 7-day bar chart
+      const labels = [];
+      const values = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = shiftISODate(activeDate, -i);
+        labels.push(d.slice(5));
+        values.push(getWaterTotalMl(d));
+      }
+      const goalMl = Math.round(Number(state.settings.dailyWaterGoalL || 3) * 1000);
+
+      const ctx = document.getElementById('hydrationChart').getContext('2d');
+      if (hydrationChartInstance) hydrationChartInstance.destroy();
+      hydrationChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Water (ml)',
+            data: values,
+            backgroundColor: values.map(v => v >= goalMl ? '#2F5D50' : '#A6C1B8'),
+            borderRadius: 10,
+            barThickness: 28
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#F0ECE4' }, ticks: { callback: v => v + ' ml' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function updateWaterSlot(slotKey, val) {
+      const entry = getWaterEntry(activeDate);
+      entry[slotKey] = Math.max(0, parseInt(val, 10) || 0);
+      saveState();
+      renderWater();
+    }
+
+    // =====================================================
+    // VIEW 5: #settings
+    // =====================================================
+    function renderSettings() {
+      document.getElementById('setBudget').value = state.settings.monthlyBudget;
+      document.getElementById('setWater').value = state.settings.dailyWaterGoalL;
+      document.getElementById('setCalories').value = state.settings.dailyCalorieGoal;
+      document.getElementById('setProtein').value = state.settings.dailyProteinGoal;
+    }
+
+    document.getElementById('goalsForm').addEventListener('submit', e => {
+      e.preventDefault();
+      state.settings.monthlyBudget = parseFloat(document.getElementById('setBudget').value) || 25000;
+      state.settings.dailyWaterGoalL = parseFloat(document.getElementById('setWater').value) || 3.0;
+      state.settings.dailyCalorieGoal = parseInt(document.getElementById('setCalories').value, 10) || 2200;
+      state.settings.dailyProteinGoal = parseFloat(document.getElementById('setProtein').value) || 75;
+      saveState();
+      showToast('Goals updated');
+    });
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `soft_day_planner_backup_${DEFAULT_TODAY}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON backup downloaded');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && parsed.settings && Array.isArray(parsed.expenses)) {
+            state = parsed;
+            saveState();
+            handleRoute();
+            showToast('JSON backup restored');
+          } else {
+            showToast('Invalid JSON backup file', 'error');
+          }
+        } catch (_) {
+          showToast('Could not read JSON file', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function confirmResetSample() {
+      openConfirm('Reset to sample data?', 'Your current entries will be replaced with the starter sample planner data.', () => {
+        state = buildSampleData();
+        saveState();
+        handleRoute();
+        showToast('Sample data restored', 'info');
+      });
+    }
+
+    function confirmClearAll() {
+      openConfirm('Clear all data?', 'This permanently removes all tasks, expenses, meals, water logs, and journal entries on this device.', () => {
+        state = buildEmptyData();
+        saveState();
+        handleRoute();
+        showToast('All data cleared', 'info');
+      });
+    }
+
+    // =====================================================
+    // EXCEL (.xlsx) 6-SHEET EXPORT & IMPORT (SheetJS)
+    // =====================================================
+    function exportExcel() {
+      try {
+        const wb = XLSX.utils.book_new();
+        const totalExp = state.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const doneTasks = state.tasks.filter(t => t.done).length;
+        const wDates = Object.keys(state.water);
+        const avgWaterL = wDates.length ? wDates.reduce((s, d) => s + getWaterTotalMl(d) / 1000, 0) / wDates.length : 0;
+
+        // 1. Dashboard
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+          { Metric: 'Total Expenses Logged (INR)', Value: totalExp },
+          { Metric: 'Remaining Budget (INR)', Value: state.settings.monthlyBudget - totalExp },
+          { Metric: 'Tasks Completed', Value: doneTasks },
+          { Metric: 'Total Tasks Logged', Value: state.tasks.length },
+          { Metric: 'Avg Water Intake (L)', Value: Number(avgWaterL.toFixed(2)) },
+          { Metric: 'Daily Water Goal (L)', Value: state.settings.dailyWaterGoalL },
+          { Metric: 'Total Calories Logged (kcal)', Value: state.meals.reduce((s, m) => s + (Number(m.calories) || 0), 0) },
+          { Metric: 'Total Protein Logged (g)', Value: state.meals.reduce((s, m) => s + (Number(m.protein) || 0), 0) }
+        ]), 'Dashboard');
+
+        // 2. Daily Expenses
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+          state.expenses.map(e => ({ Date: e.date, Category: e.category, Description: e.desc, 'Payment Mode': e.mode, 'Amount (INR)': e.amount, Notes: e.notes || '' }))
+        ), 'Daily Expenses');
+
+        // 3. Daily Routine & Tasks
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+          state.tasks.map(t => ({ Date: t.date, 'Time Slot': t.time || '', 'Task / Routine Item': t.title, Category: t.category || 'Routine', Status: t.done ? 'Completed' : 'Pending' }))
+        ), 'Daily Routine & Tasks');
+
+        // 4. Water Intake
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+          Object.keys(state.water).sort().map(d => {
+            const w = state.water[d];
+            const totL = getWaterTotalMl(d) / 1000;
+            return {
+              Date: d,
+              'Morning (ml)': w.morning || 0,
+              'Mid-Morning (ml)': w.midMorning || 0,
+              'Afternoon (ml)': w.afternoon || 0,
+              'Evening (ml)': w.evening || 0,
+              'Night (ml)': w.night || 0,
+              'Total (L)': Number(totL.toFixed(2))
+            };
+          })
+        ), 'Water Intake');
+
+        // 5. Food & Meals
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+          state.meals.map(m => ({ Date: m.date, 'Meal Type': m.type, 'Food Item / Dish': m.item, 'Portion / Quantity': m.portion, 'Calories (est.)': m.calories, 'Protein (g)': m.protein, Notes: m.notes || '' }))
+        ), 'Food & Meals');
+
+        // 6. Lists & Settings
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+          { Setting: 'Monthly Budget (INR)', Value: state.settings.monthlyBudget },
+          { Setting: 'Daily Water Goal (L)', Value: state.settings.dailyWaterGoalL },
+          { Setting: 'Daily Calorie Goal (kcal)', Value: state.settings.dailyCalorieGoal },
+          { Setting: 'Daily Protein Goal (g)', Value: state.settings.dailyProteinGoal }
+        ]), 'Lists & Settings');
+
+        XLSX.writeFile(wb, 'soft_day_planner.xlsx');
+        showToast('Exported 6-sheet Excel file!');
+      } catch (err) {
+        console.error(err);
+        showToast('Excel export failed', 'error');
+      }
+    }
+
+    function importExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+
+          if (wb.Sheets['Daily Expenses']) {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets['Daily Expenses']);
+            state.expenses = rows.map((r, i) => ({
+              id: Date.now() + i,
+              date: String(r.Date || activeDate).slice(0, 10),
+              category: r.Category || 'Other',
+              desc: r.Description || 'Expense',
+              mode: r['Payment Mode'] || 'UPI',
+              amount: Number(r['Amount (INR)'] || r['Amount (₹)'] || r.Amount || 0),
+              notes: r.Notes || ''
+            }));
+          }
+
+          if (wb.Sheets['Daily Routine & Tasks']) {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets['Daily Routine & Tasks']);
+            state.tasks = rows.map((r, i) => ({
+              id: Date.now() + 1000 + i,
+              date: String(r.Date || activeDate).slice(0, 10),
+              time: r['Time Slot'] || '',
+              title: r['Task / Routine Item'] || 'Task',
+              category: r.Category || 'Routine',
+              done: String(r.Status || '').toLowerCase() === 'completed'
+            }));
+          }
+
+          if (wb.Sheets['Water Intake']) {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets['Water Intake']);
+            state.water = {};
+            rows.forEach(r => {
+              const d = String(r.Date || activeDate).slice(0, 10);
+              state.water[d] = {
+                morning: Number(r['Morning (ml)'] || 0),
+                midMorning: Number(r['Mid-Morning (ml)'] || 0),
+                afternoon: Number(r['Afternoon (ml)'] || 0),
+                evening: Number(r['Evening (ml)'] || 0),
+                night: Number(r['Night (ml)'] || 0)
+              };
+            });
+          }
+
+          if (wb.Sheets['Food & Meals']) {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets['Food & Meals']);
+            state.meals = rows.map((r, i) => ({
+              id: Date.now() + 2000 + i,
+              date: String(r.Date || activeDate).slice(0, 10),
+              type: r['Meal Type'] || 'Other',
+              item: r['Food Item / Dish'] || 'Meal',
+              portion: r['Portion / Quantity'] || '1 serving',
+              calories: Number(r['Calories (est.)'] || r.Calories || 0),
+              protein: Number(r['Protein (g)'] || r.Protein || 0),
+              notes: r.Notes || ''
+            }));
+          }
+
+          saveState();
+          handleRoute();
+          showToast('Excel workbook imported!');
+        } catch (err) {
+          console.error(err);
+          showToast('Could not parse Excel file', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
+    }
+
+    // =====================================================
+    // BOOTSTRAP
+    // =====================================================
+    initDropdowns();
+    syncFormDates();
+    handleRoute();
+  </script>
+</body>
+</html>
